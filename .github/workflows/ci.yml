@@ -1,0 +1,62 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-ubuntu-re2:
+    name: verify (ubuntu + real google-re2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install real C++ google-re2
+        run: python -X utf8 -m pip install --disable-pip-version-check google-re2
+      - name: Compile all 23 command guardrails with real google-re2
+        run: |
+          python -X utf8 - <<'PY'
+          import sys
+          from pathlib import Path
+          import re2
+
+          sys.path.insert(0, str(Path("guardrails").resolve()))
+          import sync_rules as sr
+
+          variables = sr.resolve_vars(Path("guardrails/vars.example.json"))
+          _, meta = sr.render_permissions(sr.DEFAULT_RULES, variables)
+          assert len(meta) == 23, f"expected 23 rules, got {len(meta)}"
+          for m in meta:
+              assert m["len"] <= sr.MAX_CMD_REGEX_LEN, f"{m['id']} len={m['len']} > {sr.MAX_CMD_REGEX_LEN}"
+              re2.compile(m["pattern"])
+          print(f"google-re2 compiled all {len(meta)} command guardrails (max len {max(m['len'] for m in meta)} <= {sr.MAX_CMD_REGEX_LEN})")
+          PY
+      - name: Run full verification suite under Ubuntu + google-re2
+        run: python -X utf8 scripts/verify.py
+
+  verify-windows:
+    name: verify (windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run full verification suite under Windows
+        run: python -X utf8 scripts/verify.py

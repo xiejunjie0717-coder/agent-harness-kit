@@ -1,0 +1,67 @@
+[
+  {
+    "pr": 106,
+    "title": "feat(backend): add multi-channel usage aggregation API",
+    "status": "merged",
+    "first_dispatch_at": "2026-12-24T06:33:00Z",
+    "ci_green_at": "2026-12-24T09:27:00Z",
+    "review_approved_at": "2026-12-24T08:33:00Z",
+    "dispatches": 3,
+    "review_windows": 2,
+    "human_interventions": 0,
+    "gate_blocks": {"CI": 0, "independent-review": 2, "cloud-review": 2, "merge-check": 1, "guardrails": 0},
+    "false_positives": {}
+  },
+  {
+    "pr": 105,
+    "title": "feat(frontend): add release rollback confirmation modal",
+    "status": "open",
+    "first_dispatch_at": "2026-12-28T02:00:00Z",
+    "ci_green_at": null,
+    "review_approved_at": "2026-12-28T04:10:00Z",
+    "dispatches": 2,
+    "review_windows": 1,
+    "human_interventions": 0,
+    "gate_blocks": {"CI": 1, "independent-review": 1, "cloud-review": 0, "merge-check": 0, "guardrails": 0},
+    "false_positives": {}
+  },
+  {
+    "pr": 104,
+    "title": "feat(frontend): add non-blocking CLI upgrade banner",
+    "status": "merged",
+    "first_dispatch_at": "2026-12-22T06:01:00Z",
+    "ci_green_at": "2026-12-22T10:47:00Z",
+    "review_approved_at": "2026-12-22T06:30:00Z",
+    "dispatches": 3,
+    "review_windows": 1,
+    "human_interventions": 0,
+    "gate_blocks": {"CI": 0, "independent-review": 0, "cloud-review": 0, "merge-check": 1, "guardrails": 0},
+    "false_positives": {}
+  },
+  {
+    "pr": 103,
+    "title": "feat(backend): add idempotent device snapshot reporting",
+    "status": "merged",
+    "first_dispatch_at": "2026-12-22T00:59:00Z",
+    "ci_green_at": "2026-12-22T05:19:00Z",
+    "review_approved_at": "2026-12-22T04:10:00Z",
+    "dispatches": 4,
+    "review_windows": 2,
+    "human_interventions": 1,
+    "gate_blocks": {"CI": 2, "independent-review": 1, "cloud-review": 3, "merge-check": 2, "guardrails": 0},
+    "false_positives": {}
+  },
+  {
+    "pr": 101,
+    "title": "fix(dashboard): align default date range and table layout",
+    "status": "merged",
+    "first_dispatch_at": "2026-12-16T01:52:00Z",
+    "ci_green_at": "2026-12-16T07:52:00Z",
+    "review_approved_at": "2026-12-16T07:43:00Z",
+    "dispatches": 6,
+    "review_windows": 3,
+    "human_interventions": 4,
+    "gate_blocks": {"CI": 1, "independent-review": 0, "cloud-review": 4, "merge-check": 2, "guardrails": 3},
+    "false_positives": {"cloud-review": 1, "merge-check": 2, "guardrails": 2}
+  }
+]

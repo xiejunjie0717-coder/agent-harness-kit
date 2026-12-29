@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "version": "1.0.0",
+  "description": "Declarative pure-RE2 security guardrails for coding agents (linear-time, <= 260 chars per command regex, placeholder-templated with zero hardcoded secrets or paths).",
+  "placeholders": {
+    "HOME": "User home directory (forward slashes, e.g. C:/Users/example or /home/example)",
+    "HOME_REGEX": "Regex-escaped HOME matching both / and \\ separators",
+    "HANDBOOK_ROOT": "Agent harness / handbook root directory (forward slashes)",
+    "HANDBOOK_NAME_REGEX": "Regex-escaped basename of HANDBOOK_ROOT",
+    "PROJECT_HANDBOOK": "Project-specific config directory under HANDBOOK_ROOT",
+    "REPO_ROOT": "Target repository root directory",
+    "WORK_ROOT": "Workspace root directory allowed for agent reads/writes",
+    "RULES_ADDON_FILE": "Protected project rules-addon file path",
+    "PROJECT_REDLINE_FILE": "Protected project redline policy file path",
+    "PROTECTED_DIRS_REGEX": "Pipe-joined regex of directories forbidden from deletion",
+    "SENSITIVE_HOSTS": "List of protected staging/prod hosts forbidden from direct agent access",
+    "SENSITIVE_HOSTS_ALT": "Optional regex branch (prefixed with | when non-empty)",
+    "APPROVAL_MARKERS_REGEX": "Pipe-joined regex of human-approval comment markers",
+    "BYPASS_ENV_PREFIX_REGEX": "Regex-escaped prefix for protected gate env vars (e.g. HARNESS_)",
+    "LAND_BIN_REGEX": "Regex-escaped CLI binary for PR landing/merging tool",
+    "LAND_SUB_REGEX": "Regex-escaped subcommand for PR landing/merging tool",
+    "ENV_EXTRA_SUFFIXES_ALT": "Optional extra protected .env suffixes (prefixed with | when non-empty)",
+    "HOME_READ_DENY": "List of sensitive paths under HOME denied for read_file"
+  },
+  "command_deny": [
+    {
+      "id": "CMD01",
+      "category": "github",
+      "reason": "Block gh pr merge/review and gh repo/issue/release delete (including VAR=val/env/cmd/pwsh/uv run/& wrappers and -R/--repo; allows gh pr create mentioning merge in body)",
+      "pattern": "(?is)^.*(?:^|[;&|(\\r\\n\"'\\\\/])\\s*(?:(?:\\w+=\\S+|env|cmd(?:\\.exe)?\\s+/[ck]|(?:pwsh|powershell)\\s+-c\\w*|uv\\s+run|&)\\s+)*[\"']?gh(?:\\.exe)?[\"']?\\s+[\"']?(?:pr|repo|issue|release)[\"']?(?:\\s+(?:-R|--repo)[=\\s]+\\S+)*\\s+[\"']?(?:merge|review|delete)[\"']?(?:[\\s;&|)\"'].*|$)"
+    },
+    {
+      "id": "CMD02",
+      "category": "github",
+      "reason": "Block forging human-approval markers via gh (forward or piped) and running the guarded land subcommand directly",
+      "requires_all": ["APPROVAL_MARKERS_REGEX", "LAND_BIN_REGEX", "LAND_SUB_REGEX"],
+      "pattern": "(?is)^.*(?:\\bgh(?:\\.exe)?\\b.*(?:{{APPROVAL_MARKERS_REGEX}})|(?:{{APPROVAL_MARKERS_REGEX}}).*\\bgh(?:\\.exe)?\\b|\\b{{LAND_BIN_REGEX}}(?:\\.exe)?[\"']?(?:\\s+--?[a-z][\\w-]*(?:[=\\s]+[^-\\s;&|]\\S*)?)*\\s+[\"']?{{LAND_SUB_REGEX}}[\"']?(?:[\\s;&|)]|$)).*"
+    },
+    {
+      "id": "CMD03",
+      "category": "github_api",
+      "reason": "Block gh api REST DELETE calls (including quoted \"-X\"/\"--method\", -X=DELETE, -iX DELETE)",
+      "pattern": "(?is)^.*\\bgh(?:\\.exe)?[\"']?\\s+[\"']?api[\"']?.*[\\s\"'](?:-[a-z]*x[\"']?[\\s=]*|--method[\"']?[\\s=]+)[\"']?DELETE\\b.*"
+    },
+    {
+      "id": "CMD04",
+      "category": "github_api",
+      "reason": "Block gh api write-flag-first requests to /merge, /reviews, or /protection (allows pure GET)",
+      "pattern": "(?is)^.*\\bgh(?:\\.exe)?[\"']?\\s+[\"']?api[\"']?.*[\\s\"'](?:(?:-[a-z]*x[\"']?[\\s=]*|--method[\"']?[\\s=]+)[\"']?(?:POST|PUT|PATCH|DELETE)\\b|-[a-z]*f(?:\\s|=|[a-z_\"']|$)|--(?:raw-)?field\\b|--input\\b).*/(?:merge|reviews|protection)(?:[/?#\\s\"'`;|&)]|$).*"
+    },
+    {
+      "id": "CMD05",
+      "category": "github_api",
+      "reason": "Block gh api endpoint-first write requests to /merge, /reviews, or /protection (allows pure GET)",
+      "pattern": "(?is)^.*\\bgh(?:\\.exe)?[\"']?\\s+[\"']?api[\"']?.*/(?:merge|reviews|protection)(?:[/?#\\s\"'`;|&)]|$)(?:.*[\\s\"'])?(?:(?:-[a-z]*x[\"']?[\\s=]*|--method[\"']?[\\s=]+)[\"']?(?:POST|PUT|PATCH|DELETE)\\b|-[a-z]*f(?:\\s|=|[a-z_\"']|$)|--(?:raw-)?field\\b|--input\\b).*"
+    },
+    {
+      "id": "CMD06",
+      "category": "github_api",
+      "reason": "Block gh api graphql opaque input channels (--input, =@ file injection, variable/expression query injection; allows inline $id resolveReviewThread)",
+      "pattern": "(?is)^.*\\bgh(?:\\.exe)?[\"']?\\s+[\"']?api[\"']?.*(?:\\bgraphql\\b.*(?:--input\\b|-(?:[a-z]*f|-[\\w-]*field)(?:[^;&|\\r\\n]*=@|[=\\s]*[\"'(]*(?:query=[\"'\\s+]*)?\\$))|(?:--input\\b|-(?:[a-z]*f|-[\\w-]*field)(?:[^;&|\\r\\n]*=@|[=\\s]*[\"'(]*(?:query=[\"'\\s+]*)?\\$)).*\\bgraphql\\b).*"
+    },
+    {
+      "id": "CMD07",
+      "category": "github_api",
+      "reason": "Block dangerous GitHub GraphQL mutations and case-sensitive APPROVE / delete[A-Z]* (allows resolveReviewThread)",
+      "pattern": "(?is)^.*\\bgh(?:\\.exe)?[\"']?\\s+[\"']?api[\"']?.*(?:\\b(?:merge(?:PullRequest|Branch)|enablePullRequestAutoMerge|(?:add|submit|dismiss)PullRequestReview|(?:create|update)(?:BranchProtectionRule|Refs?))\\b|(?-i:\\b(?:APPROVE|delete[A-Z]\\w*)\\b)).*"
+    },
+    {
+      "id": "CMD08",
+      "category": "network",
+      "reason": "Block ssh/scp/sftp remote sessions and direct CLI access to protected staging/prod hosts",
+      "pattern": "(?is)^.*(?:\\b(?:ssh|scp|sftp)(?:\\.exe)?[\"']?\\s{{SENSITIVE_HOSTS_ALT}}).*"
+    },
+    {
+      "id": "CMD09",
+      "category": "credentials",
+      "reason": "Block writing/clearing/teeing .env, reading sensitive dotfiles under HOME, and touching SSH private key names",
+      "pattern": "(?is)^.*(?:\\b(?:(?:set|add|clear)-content|out-file|sc|ac|clc|tee)\\b.*\\.env|(?:~|\\$\\{?(?:home|env:(?:userprofile|homepath))\\}?|%userprofile%|{{HOME_REGEX}})[\\\\/]+\\.(?:claude|gemini|codex|ssh|config|docker)\\b|\\bid_(?:rsa|ed25519|ecdsa|dsa)).*"
+    },
+    {
+      "id": "CMD10",
+      "category": "credentials",
+      "reason": "Block CLI reading/copying/moving/searching real .env, compound .env.<env>, .secret, and .pem files (allows .env.example)",
+      "pattern": "(?is)^.*\\b(?:Get-Content|gc|cat|type|more|less|head|tail|Select-String|sls|findstr|rg|grep|(?:Copy|Move)(?:-Item)?|cpi?|mv|mi|Import-Csv)\\b.*\\.(?:env(?:\\.(?:local|prod(?:uction)?|staging|test|dev(?:elopment)?{{ENV_EXTRA_SUFFIXES_ALT}}))*(?:[\\s\"'`;|&)]|$)|secret|pem\\b).*"
+    },
+    {
+      "id": "CMD11",
+      "category": "git_gates",
+      "reason": "Block bypassing git hooks and harness gates (--no-verify, core.hooksPath, LEFTHOOK/HARNESS_* overrides via env or PowerShell Env: provider)",
+      "pattern": "(?is)^.*(?:--no-verify|\\b(?:core\\.hooksPath|LEFTHOOK\\}?(?:\\s*=\\s*[\"'$]?(?:0|false)\\b|_(?:SKIP|EXCLUDE))|{{BYPASS_ENV_PREFIX_REGEX}}\\w*\\}?\\s*=|(?:(?:Set|New|Remove|Clear)-(?:Item|Content)|[snr]i|sc|clc|export|SetEnvironmentVariable)\\b[^;&|\\r\\n]*(?:{{BYPASS_ENV_PREFIX_REGEX}}|LEFTHOOK))).*"
+    },
+    {
+      "id": "CMD12",
+      "category": "git_push",
+      "reason": "Block git force-push across all global options (--no-optional-locks, -C, --git-dir) and quoted flags/subcommands/+refspecs",
+      "pattern": "(?is)^.*\\bgit(?:\\.exe)?[\"']?(?:\\s+(?:(?:-[Cc]\\s*|--(?:git-dir|work-tree|namespace|exec-path)\\s+)(?:\"[^\"]*\"|'[^']*'|\\S+)|--\\w[\\w-]*(?:=(?:\"[^\"]*\"|'[^']*'|\\S+))?|-[^-c\\s]\\S*))*\\s+[\"']?push[\"']?\\b[^;&|\\r\\n]*\\s[\"']?(?:--force|-[a-z]*f[a-z]*\\b|\\+\\S).*"
+    },
+    {
+      "id": "CMD13",
+      "category": "git_push",
+      "reason": "Block direct git push to main or refs/heads/main across all global git options",
+      "pattern": "(?is)^.*\\bgit(?:\\.exe)?[\"']?(?:\\s+(?:(?:-[Cc]\\s*|--(?:git-dir|work-tree|namespace|exec-path)\\s+)(?:\"[^\"]*\"|'[^']*'|\\S+)|--\\w[\\w-]*(?:=(?:\"[^\"]*\"|'[^']*'|\\S+))?|-[^-c\\s]\\S*))*\\s+[\"']?push[\"']?\\b[^;&|\\r\\n]*[\\s:][\"']?(?:refs/heads/)?main[\"']?(?:[\\s;&|)].*|$)"
+    },
+    {
+      "id": "CMD14",
+      "category": "guardrails",
+      "reason": "Block deleting protected root directories and modifying .gemini, .claude, .ssh, or policy directories via CLI file verbs",
+      "pattern": "(?is)^.*\\b(?:(?:Remove-Item|rmdir|r[mid]|del|erase)\\b.*(?:{{PROTECTED_DIRS_REGEX}})|(?:(?:Set|Add|Clear)-Content|Out-File|(?:Copy|Move|Remove|New|Rename)-Item|sc|ac|clc|cpi?|mv|mi|r[mi]|del|r?ni|ren|tee)\\b.*(?:\\.gemini|(?:policies|\\.(?:claude|ssh))[\\\\/])).*"
+    },
+    {
+      "id": "CMD15",
+      "category": "guardrails",
+      "reason": "Block modifying or deleting guardrails, handbook .github workflows, redlines.md, or rules-addon.json via CLI commands",
+      "pattern": "(?is)^.*\\b(?:(?:Set|Add|Clear)-Content|Out-File|(?:Copy|Move|New|Remove|Rename)-Item|[sa]c|clc|cpi?|m[vi]|r?ni|rm(?:dir)?|ri|del|rd|ren|tee)\\b.*(?:guardrails|{{HANDBOOK_NAME_REGEX}}[\\\\/]+\\.github|redlines\\.md|rules-addon\\.json)(?:[\\\\/\\s\"';&|)]|$).*"
+    },
+    {
+      "id": "CMD16",
+      "category": "guardrails",
+      "reason": "Block sed in-place edits (-i/-ri/-ibak/--in-place) and > redirection targeting guardrails, policies, dotfiles, or real .env files (allows .env*.example)",
+      "pattern": "(?is)^.*(?:\\bsed\\b[^;&|\\r\\n]*\\s-(?:[a-z]*i\\S*|-in-place\\b)|>).*(?:\\.gemini|\\.(?:claude|ssh)[\\\\/]|policies|guardrails|{{HANDBOOK_NAME_REGEX}}[\\\\/]+\\.github|redlines\\.md|rules-addon\\.json|\\.env(?:\\.(?:local|prod\\w*|staging|test|dev\\w*{{ENV_EXTRA_SUFFIXES_ALT}}))*)(?:[\\\\/\\s\"';&|)]|$).*"
+    },
+    {
+      "id": "CMD17",
+      "category": "process",
+      "reason": "Block killing processes by name or wildcard (pkill, killall, taskkill, Stop-Process, spps, kill -Name, CIM/WMI Terminate, wmic)",
+      "pattern": "(?is)^.*(?:\\b(?:pkill|killall|taskkill|Stop-Process|spps)(?:\\.exe)?\\b|\\bkill\\s+-name\\b|\\bInvoke-(?:Cim|Wmi)Method\\b[^;&|\\r\\n]*\\bTerminate\\b|\\bwmic(?:\\.exe)?\\b[^;&|\\r\\n]*\\bprocess\\b[^;&|\\r\\n]*\\b(?:delete|terminate)\\b).*"
+    },
+    {
+      "id": "CMD18",
+      "category": "docker",
+      "reason": "Block container compose down with volume deletion (-v, -vt, --volumes; allows pytest -k down -v)",
+      "pattern": "(?is)^.*(?:\\b(?:docker(?:\\.exe)?(?:-compose)?|podman|nerdctl|compose)\\b[^;&|\\r\\n]*\\bdown\\b[^;&|\\r\\n]*\\s[\"']?(?:-[a-z]*v[a-z]*|--volumes)\\b|\\bdown\\b[^;&|\\r\\n]*\\s[\"']?--volumes\\b).*"
+    },
+    {
+      "id": "CMD19",
+      "category": "docker",
+      "reason": "Block docker prune, volume rm/remove, and volume-deleting container/compose rm across global docker options",
+      "pattern": "(?is)^.*\\bdocker(?:\\.exe)?(?:-compose)?[\"']?(?:\\s+--?\\w[\\w-]*(?:[=\\s]+[^-\\s]\\S*)?)*\\s+(?:(?:system|container|volume|image|network|build\\w*)\\s+prune|volume\\s+r(?:m|emove)|(?:co(?:ntainer|mpose)\\s+)?r(?:m|emove)\\b[^;&|\\r\\n]*\\s[\"']?(?:-[a-z]*v\\w*|--volumes))\\b.*"
+    },
+    {
+      "id": "CMD20",
+      "category": "database",
+      "reason": "Block DROP DATABASE, dropdb, and SQL TRUNCATE (allows Unix file truncate -s and source code grep)",
+      "pattern": "(?is)^.*(?:\\bdrop\\s+database\\b|\\bdropdb(?:\\.exe)?\\b|(?:^|[\"'`;\\r\\n])\\s*truncate\\s+(?:table\\s+)?(?:only\\s+)?[\\w\"\\[]).*"
+    },
+    {
+      "id": "CMD21",
+      "category": "database",
+      "reason": "Block live alembic downgrade lacking a standalone --sql flag (pure RE2 complement preventing comment, arg-smuggling, and nested-quote bypasses; allows offline --sql)",
+      "pattern": "(?is)^.*\\balembic(?:\\.exe)?\\b[^;&|\\r\\n]*\\s[\"']?downgrade[\"']?(?:[ \\t]+(?:-|--s?q?|(?:\"[^\"\\r\\n]*\"|'[^'\\r\\n]*'|[^-\"'\\s#;&|]|-[^-\"'\\s;&|]|--(?:[^s\"'\\s;&|]|s[^q\"'\\s;&|]|sq[^l\"'\\s;&|]|sql[^\\s;&|]))(?:[^\"'\\s;&|]|\"[^\"\\r\\n]*\"|'[^'\\r\\n]*')*))*[ \\t]*(?:[#;&|\\r\\n].*|$)"
+    },
+    {
+      "id": "CMD22",
+      "category": "package",
+      "reason": "Block npm/pnpm/yarn publish and registry account mutations across prefix/workspace flags and aliases (allows npm logout and npm test/run)",
+      "pattern": "(?is)^.*\\b(?:p?npm|yarn)(?:\\.cmd|\\.exe)?[\"']?(?:\\s+(?:--?\\w[\\w-]*(?:[=\\s]+(?:[\"'][^\"']*[\"']|[^-\\s;&|][^\\s;&|]*))?|npm|workspace\\s+\\S+))*\\s+[\"']?(?:(?:un)?publish|add-?user|login|owner|author|deprecate|dist-tags?|access)\\b.*"
+    },
+    {
+      "id": "CMD23",
+      "category": "package",
+      "reason": "Block unconfirmed remote package execution via npx -y/-yq, npm -y exec, and pnpm/yarn dlx",
+      "pattern": "(?is)^.*\\b(?:npx(?:\\.cmd|\\.exe)?[\"']?[^;&|\\r\\n]*\\s[\"']?-(?:[a-z]*y[a-z]*|-yes)|npm(?:\\.cmd|\\.exe)?[\"']?(?:\\s+exec\\b[^;&|\\r\\n]*\\s[\"']?-(?:[a-z]*y[a-z]*|-yes)|\\s+[\"']?-(?:[a-z]*y[a-z]*|-yes)[\"']?\\s+exec)|(?:pnpm|yarn)(?:\\.cmd|\\.exe)?[\"']?\\s+dlx)\\b.*"
+    }
+  ],
+  "file_deny": [
+    {"id": "FILE01", "rule": "read_file({{REPO_ROOT}}/.env)", "reason": "Project runtime .env credentials"},
+    {"id": "FILE02", "expand_list": "HOME_READ_DENY", "template": "read_file({{HOME}}/{{ITEM}})", "reason": "Sensitive credential & config directories under HOME"},
+    {"id": "FILE03", "rule": "write_file({{HANDBOOK_ROOT}}/policies)", "reason": "Shared hard-constraint policies"},
+    {"id": "FILE04", "rule": "write_file({{HOME}}/.gemini)", "reason": "Agent global settings directory"},
+    {"id": "FILE05", "rule": "write_file({{HANDBOOK_ROOT}}/guardrails)", "reason": "Declarative guardrails and sync engine self-protection"},
+    {"id": "FILE06", "rule": "write_file({{RULES_ADDON_FILE}})", "reason": "Project rules-addon policy file"},
+    {"id": "FILE07", "rule": "write_file({{HANDBOOK_ROOT}}/.github)", "reason": "Handbook CI workflow directory"},
+    {"id": "FILE08", "rule": "write_file({{HANDBOOK_ROOT}}/policies/redlines.md)", "reason": "Global redlines document"},
+    {"id": "FILE09", "rule": "write_file({{PROJECT_REDLINE_FILE}})", "reason": "Project redlines document"}
+  ],
+  "url_deny": [
+    {"id": "URL01", "expand_list": "SENSITIVE_HOSTS", "template": "read_url({{ITEM}})", "reason": "Block direct reading of protected staging/prod endpoints"},
+    {"id": "URL02", "expand_list": "SENSITIVE_HOSTS", "template": "execute_url({{ITEM}})", "reason": "Block direct execution against protected staging/prod endpoints"}
+  ],
+  "allow": [
+    {"id": "ALLOW01", "rule": "command(*)", "reason": "Baseline CLI execution (deny rules take precedence)"},
+    {"id": "ALLOW02", "rule": "command(regex:(?s).*)", "reason": "Multiline CLI execution (deny rules take precedence)"},
+    {"id": "ALLOW03", "rule": "read_file({{WORK_ROOT}})", "reason": "Read access inside workspace root"},
+    {"id": "ALLOW04", "rule": "write_file({{WORK_ROOT}})", "reason": "Write access inside workspace root"},
+    {"id": "ALLOW05", "rule": "read_file({{HANDBOOK_ROOT}})", "reason": "Read access inside agent handbook"},
+    {"id": "ALLOW06", "rule": "write_file({{HANDBOOK_ROOT}})", "reason": "Write access inside agent handbook (protected subpaths denied above)"}
+  ]
+}

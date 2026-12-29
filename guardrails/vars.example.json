@@ -1,0 +1,16 @@
+{
+  "HOME": "C:/Users/example",
+  "HANDBOOK_ROOT": "D:/agent-handbook",
+  "PROJECT_HANDBOOK": "D:/agent-handbook/demo-project",
+  "REPO_ROOT": "D:/workspace/demo-repo",
+  "WORK_ROOT": "D:/workspace",
+  "RULES_ADDON_FILE": "D:/agent-handbook/demo-project/rules-addon.json",
+  "PROJECT_REDLINE_FILE": "D:/agent-handbook/demo-project/redlines.md",
+  "PROTECTED_DIRS": ["agent-handbook", "artifacts"],
+  "SENSITIVE_HOSTS": ["192.0.2.10", "198.51.100.20"],
+  "APPROVAL_MARKERS": ["human-approved", "outage-waiver"],
+  "BYPASS_ENV_PREFIX": "HARNESS_",
+  "LAND_BIN": "harness",
+  "LAND_SUB": "land",
+  "ENV_EXTRA_SUFFIXES": ["custom"]
+}
