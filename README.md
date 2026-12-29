@@ -77,6 +77,43 @@ python slot_queue/slot.py run --state-dir .tmp-slots -- python -c "print('inside
 
 ---
 
+## Sample Output (What You Get Out of the Box)
+
+### 1. Full Verification (`python scripts/verify.py`)
+
+```text
+==> 1/4 Open-source secret & hygiene scan
+Secret / hygiene scan PASSED: 0 findings.
+==> 2/4 Guardrails RE2 & length validation
+OK: command_deny=23 (max len 260 <= 260), total_deny=42, allow=6
+==> 3/4 Full unit tests (guardrails + slot_queue + metrics)
+Ran 26 tests in 9.4s — OK (279/279 red-team denied, 107/107 safe workflows allowed, 30x23 ReDoS < 50ms)
+==> 4/4 Metrics demo smoke check
+ALL CHECKS PASSED.
+```
+
+### 2. Multi-Agent Delivery & Gate-Precision Dashboard (`python metrics/demo.py`)
+
+| PR | Status | Cycle Time | Rework (Dispatches / Reviews) | Human Interventions | Gate Blocks (True / False-Positive) |
+|---|---|---|---|---|---|
+| #106 | merged | 2h 54m | 3 (follow-ups 2) / 2 | >= 0 | independent-review 2/0; cloud-review 2/0; merge-check 1/0 |
+| #105 | open | Pending (CI not green) | 2 (follow-ups 1) / 1 | >= 0 | CI 1/0; independent-review 1/0 |
+| #104 | merged | 4h 46m | 3 (follow-ups 2) / 1 | >= 0 | merge-check 1/0 |
+| #103 | merged | 4h 20m | 4 (follow-ups 3) / 2 | >= 1 | CI 2/0; independent-review 1/0; cloud-review 3/0; merge-check 2/0 |
+| #101 | merged | 6h 00m | 6 (follow-ups 5) / 3 | >= 4 | CI 1/0; cloud-review 3/1; merge-check 0/2; guardrails 1/2 |
+
+| Gate | True Blocks | False Positives | Precision |
+|---|---|---|---|
+| `CI` | 4 | 0 | 100.0% |
+| `independent-review` | 4 | 0 | 100.0% |
+| `cloud-review` | 8 | 1 | 88.9% |
+| `merge-check` | 4 | 2 | 66.7% |
+| `guardrails` | 1 | 2 | 33.3% |
+
+*(High false-positive gates immediately surface in the precision table, giving concrete evidence for rule pruning.)*
+
+---
+
 ## Design Philosophy
 
 Read [docs/design-notes.md](./docs/design-notes.md) for the full write-up on:

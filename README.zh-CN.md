@@ -90,6 +90,43 @@ python slot_queue/slot.py run --state-dir .tmp-slots -- python -c "print('inside
 
 ---
 
+## 实跑输出效果（无需本地安装，直接预览）
+
+### 1. 一键全量校验与红队压测（`python scripts/verify.py`）
+
+```text
+==> 1/4 Open-source secret & hygiene scan
+Secret / hygiene scan PASSED: 0 findings.
+==> 2/4 Guardrails RE2 & length validation
+OK: command_deny=23 (max len 260 <= 260), total_deny=42, allow=6
+==> 3/4 Full unit tests (guardrails + slot_queue + metrics)
+Ran 26 tests in 9.4s — OK (279/279 红队对抗全拦截, 107/107 真实工作流 0 误拦, 30x23 ReDoS < 50ms)
+==> 4/4 Metrics demo smoke check
+ALL CHECKS PASSED.
+```
+
+### 2. 多 Agent 交付效能与关卡信噪比报表（`python metrics/demo.py`）
+
+| PR | 状态 | 交付耗时 | 返工（派活 / 评审） | 人工介入 | 关卡拦下（真问题 / 误拦） |
+|---|---|---|---|---|---|
+| #106 | merged | 2h 54m | 3 (续派 2) / 2 | >= 0 | independent-review 2/0; cloud-review 2/0; merge-check 1/0 |
+| #105 | open | Pending (CI not green) | 2 (续派 1) / 1 | >= 0 | CI 1/0; independent-review 1/0 |
+| #104 | merged | 4h 46m | 3 (续派 2) / 1 | >= 0 | merge-check 1/0 |
+| #103 | merged | 4h 20m | 4 (续派 3) / 2 | >= 1 | CI 2/0; independent-review 1/0; cloud-review 3/0; merge-check 2/0 |
+| #101 | merged | 6h 00m | 6 (续派 5) / 3 | >= 4 | CI 1/0; cloud-review 3/1; merge-check 0/2; guardrails 1/2 |
+
+| 关卡 | 拦下真问题 | 误拦次数 | 精准率 |
+|---|---|---|---|
+| `CI` | 4 | 0 | 100.0% |
+| `independent-review` | 4 | 0 | 100.0% |
+| `cloud-review` | 8 | 1 | 88.9% |
+| `merge-check` | 4 | 2 | 66.7% |
+| `guardrails` | 1 | 2 | 33.3% |
+
+*（精准率偏低的关卡会在表里直接暴露出来，为“删规则、做减法”提供客观数据依据。）*
+
+---
+
 ## 开源许可
 
 [MIT](./LICENSE) — 作者：[谢君杰 (Junjie Xie)](https://github.com/xiejunjie0717-coder)。
