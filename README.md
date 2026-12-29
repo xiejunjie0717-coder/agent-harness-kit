@@ -1,85 +1,110 @@
-# agent-harness-kit
+<div align="center">
 
-**Minimal, battle-tested deterministic guardrails, OS-level concurrency control, and workflow observability for parallel AI coding agents.**
+<img src="./docs/assets/banner.svg" alt="agent-harness-kit — Deterministic Guardrails, OS Concurrency Queue & Delivery Metrics for AI Coding Agents" width="100%" />
 
-[English](./README.md) | [简体中文](./README.zh-CN.md)
+<br />
+
+**[English](./README.md) · [简体中文](./README.zh-CN.md) · [Design Notes](./docs/design-notes.md)**
 
 [![CI](https://github.com/xiejunjie0717-coder/agent-harness-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/xiejunjie0717-coder/agent-harness-kit/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Python 3.10+ stdlib](https://img.shields.io/badge/Python-3.10%2B%20Pure%20Stdlib-blue.svg)](#quick-start)
+[![Python 3.10+ Stdlib](https://img.shields.io/badge/Python-3.10%2B%20Zero%20Deps-3776AB?logo=python&logoColor=white)](#30-second-quick-start)
+[![Red-Team Guardrails](https://img.shields.io/badge/Red--Team%20Tests-279%20Deny%20%7C%20107%20Allow-10B981)](#1-guardrails--declarative-pure-re2-security-guardrails--three-lock-sync)
+[![Google RE2 Verified](https://img.shields.io/badge/RE2-C%2B%2B%20google--re2%20Verified-0EA5E9)](#1-guardrails--declarative-pure-re2-security-guardrails--three-lock-sync)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B)](./LICENSE)
+
+<p>
+  <strong>Production-hardened safety guardrails, memory-adaptive OS concurrency control, and objective delivery metrics</strong><br />
+  built for parallel AI coding agent workflows — compatible with <strong>Claude Code</strong>, <strong>Gemini CLI (Antigravity)</strong>, <strong>OpenAI Codex</strong>, and custom agent orchestrators.
+</p>
+
+</div>
 
 ---
 
-## Why This Exists
+## Why `agent-harness-kit`?
 
-Running multiple AI coding agents in parallel across real production repositories creates three concrete operational problems:
+When teams scale from one AI coding assistant to **3–5 parallel coding agents** working on real repositories, three failure modes appear immediately:
 
-1. **Safety without false-positive fatigue**: Unconstrained agents can force-push `main`, bypass git hooks, leak `.env` secrets, or run live database downgrades—yet bloated ad-hoc regexes break everyday developer commands.
-2. **Local resource contention**: Parallel agents running integration tests or headless browser checks simultaneously exhaust RAM and leave orphaned background processes behind when killed.
-3. **Harness bloat ("over-engineering the scaffolding")**: Without objective delivery metrics, agent rules and helper scripts balloon faster than the product itself.
-
-`agent-harness-kit` extracts the **3 smallest, highest-leverage, zero-dependency modules** distilled from a real multi-agent engineering workflow—after a **3-stage data-driven slim-down that cut 34.4% of our internal harness codebase (125 files / 29,956 lines → 90 files / 19,648 lines)** while *strengthening* safety boundaries through 4 rounds of multi-agent red-teaming.
+| Common Failure Mode | Ad-Hoc Scaffolding | `agent-harness-kit` |
+|---|---|---|
+| **Dangerous CLI actions** (`git push -f`, live `alembic downgrade`, `.env` leaks, `gh pr merge`) | Bloated 1,000+ char regexes that break normal commands and still miss quoting/flag bypasses | **23 single-responsibility pure-RE2 rules** (`<= 260` chars, compiled with real C++ `google-re2`), hardened by **4 rounds of multi-agent red-teaming** (**279 deny / 107 zero-FP allow**) |
+| **Parallel test / browser OOM & zombie processes** | Manual lock tables or PID lockfiles that permanently deadlock on worker crash | **OS kernel file locks** (`msvcrt` / `fcntl.flock`) + **process-tree containment** (Windows Job Objects / POSIX `killpg`) + **RAM-adaptive 2–4 slot ceiling** |
+| **Harness over-engineering ("scaffolding bloat")** | Adding more scripts & prompts after every bug without measuring ROI | **Objective delivery & gate-precision metrics** that drove a **3-stage −34.4% codebase slim-down** (`125 files / 29,956 LOC → 90 files / 19,648 LOC`) |
 
 ```mermaid
 flowchart LR
-    A["Human PM / Orchestrator"] -->|"1. Scoped tasks & cross-vendor review"| B["Parallel Coding Agents"]
+    A["Human PM / Orchestrator"] -->|"1. Scoped tasks & cross-vendor review"| B["Parallel Coding Agents\n(Claude Code / Gemini / Codex)"]
     B -->|"2. Deterministic Guardrails (guardrails/)"| C["23 Pure-RE2 Rules\n279 Red-Team Tests"]
-    B -->|"3. Local Concurrency Queue (slot_queue/)"| D["OS File Locks\nMemory-Adaptive Slots"]
-    C & D -->|"4. Objective Event Logs (metrics/)"| E["Cycle Time / Rework /\nIntervention / Gate Precision"]
+    B -->|"3. Local Concurrency Queue (slot_queue/)"| D["OS File Locks\nRAM-Adaptive 2–4 Slots"]
+    C & D -->|"4. Objective Event Logs (metrics/)"| E["Cycle Time · Rework ·\nInterventions · Gate Precision"]
     E -->|"5. Data-driven pruning"| A
 ```
 
 ---
 
-## What's Inside (Zero External Runtime Dependencies)
+## Core Modules (100% Pure Python 3.10+ Standard Library)
 
 ### 1. `guardrails/` — Declarative Pure-RE2 Security Guardrails & Three-Lock Sync
-- **23 single-responsibility pure-RE2 command rules** (`<= 260` chars each, zero lookarounds/backreferences, compiled against **real C++ `google-re2`** in Linux CI) + file/URL deny templates with zero hardcoded secrets or paths.
-- **386-case boundary regression suite** (`guardrails/test_guardrails.py`):
-  - **279 adversarial red-team deny payloads** accumulated across 4 multi-agent red-team rounds (catching 14 concrete bypasses such as `alembic downgrade -1 --tag="foo --sql bar"`, `git --no-optional-locks push -f`, quoted `gh api "-X" PUT .../merge`, PowerShell aliases, and relative-path guardrail deletion).
-  - **107 real-world workflow commands** verified for **0% false positives** (e.g., `alembic downgrade 192:191 --tag="don't panic" --sql`, `gh pr create --body "Do not merge"`, `pytest -k down -v`, `cat .env.example`).
-  - **30 × 23 ReDoS stress probes**: every rule executes in `< 50 ms`.
-- **Three-lock atomic syncer (`sync_rules.py`, ≤ 350 lines)**:
+
+- **Pure RE2 linear-time guarantee**: Zero lookarounds, zero backreferences, zero possessive quantifiers, `<= 260` chars per command rule, verified against **real C++ `google-re2`** in Ubuntu CI and stress-tested across **30 × 23 ReDoS adversarial payloads** (`< 50 ms` each).
+- **4-round multi-agent red-team battle-tested (`guardrails/test_guardrails.py`)**:
+  - **279 adversarial bypass payloads** — 100% blocked in both `search` and `fullmatch` modes (closing 14 real-world bypasses including `alembic downgrade -1 --tag="foo --sql bar"`, `git --no-optional-locks push -f`, quoted `gh api "-X" PUT .../merge`, PowerShell aliases `cpi`/`spps`/`Env:`, and relative-path guardrail deletion).
+  - **107 legitimate developer commands** — **0% false positives** (`alembic downgrade 192:191 --tag="don't panic" --sql`, `gh pr create --body "Do not merge"`, `pytest -k down -v`, `cat .env.example`, `npm test -- publish.test.ts`).
+- **Three-lock atomic config syncer (`guardrails/sync_rules.py`, ≤ 350 LOC)**:
   1. `--what-if`: read-only diff + cryptographic `PlanSha256 = SHA256(old_sha + new_bytes)`.
   2. `--apply --plan-sha <sha>`: double-read TOCTOU rejection, SHA-verified microsecond backup, same-directory `fsync + os.replace`.
-  3. `--rollback <backup>`: verified atomic restore (backward-compatible with legacy rule backups).
+  3. `--rollback <backup>`: verified atomic restore (backward-compatible with legacy `> 260` char backups).
+
+<details>
+<summary><strong>Click to inspect all 23 declarative guardrail categories (CMD01–CMD23 + File/URL rules)</strong></summary>
+
+| Category | Rules | Protects Against | Explicitly Allows |
+|---|---|---|---|
+| **GitHub CLI & API** | `CMD01`–`CMD07` | `gh pr merge/review`, `repo/issue/release delete`, REST `DELETE` & `/merge`/`/reviews`/`/protection` writes, GraphQL mutations & opaque file/var injection, approval-marker forgery | `gh pr create --body "... merge ..."`, `gh api` GET calls, `resolveReviewThread` |
+| **Git Push & Hooks** | `CMD11`–`CMD13` | `git push -f/--force/+refspec`, direct push to `main`, `--no-verify`, `core.hooksPath`, `LEFTHOOK=0` / `HARNESS_*` overrides (incl. global flags like `--no-optional-locks`) | Feature-branch pushes, `git commit -m "push -f main"`, read-only env inspection |
+| **Database Safety** | `CMD20`–`CMD21` | `DROP DATABASE`, `dropdb`, SQL `TRUNCATE`, live `alembic downgrade` without standalone `--sql` (blocks `# --sql`, `--tag="foo --sql bar"`, nested quotes) | Offline `alembic downgrade ... --sql`, Unix `truncate -s`, grep for SQL keywords |
+| **Credentials & Guardrails** | `CMD08`–`CMD10`, `CMD14`–`CMD16`, `FILE01`–`FILE09`, `URL01`–`URL02` | `ssh/scp/sftp`, staging/prod hosts, `.env*`/`.secret`/`.pem`/SSH keys, editing/deleting guardrails, policies, or `.gemini`/`.claude`/`.ssh` via CLI verbs, `sed -i/-ri/-ibak`, or `>` | `.env.example`, `.env.*.example`, read-only policy inspection, normal workspace edits |
+| **Docker / Processes / Packages** | `CMD17`–`CMD19`, `CMD22`–`CMD23` | `pkill`/`taskkill`/`Stop-Process`/`spps`/`wmic`, `docker compose down -v`, `docker prune`/`volume rm`, `npm/pnpm/yarn publish`, `npx -y`, `pnpm/yarn dlx` | `docker compose down`, `pytest -k down -v`, `npm test`, `npm logout`, `npm exec -- tsc` |
+
+</details>
 
 ### 2. `slot_queue/` — Cross-Platform Memory-Adaptive Concurrency Limiter
-- **Zero leaked locks**: Uses OS kernel locks (`msvcrt.locking` on Windows, `fcntl.flock` on Linux/macOS)—if a worker crashes or is `SIGKILL`ed, the kernel releases the lock immediately and the next worker records a `reclaimed` event.
-- **Zero orphaned processes**: Windows Job Objects (attached while suspended via `CREATE_SUSPENDED` → `AssignProcessToJobObject` → `NtResumeProcess`) or POSIX process groups (`start_new_session` + `killpg`) tear down the entire process tree before freeing the slot.
-- **Memory-adaptive ceiling**: Dynamically grants 2–4 concurrent slots from live available RAM (`>= 8 GB → 4`, `6–8 GB → 3`, `< 6 GB → 2`), validated under real 12-process contention and 6-process atomic log append tests.
 
-### 3. `metrics/` — Objective Multi-Agent Delivery & Gate-Effectiveness Analyzer
-- Tracks **Cycle Time**, **Rework Rounds**, **Human Interventions (lower bound)**, and **Gate True-Block vs False-Positive Precision**, plus daily `slot_queue` wait/recovery stats.
-- Never guesses or fabricates missing timestamps (`Pending` / `N/A` explicitly reported).
-- Ships with anonymized synthetic sample data and a 1-second runnable demo.
+- **Crash-proof OS kernel locks**: `msvcrt.locking` on Windows and `fcntl.flock` on Linux/macOS—if an agent crashes or is force-killed, the kernel releases the slot immediately and the next worker records a `reclaimed` event.
+- **Orphan-proof process trees**: Windows Job Objects (`CREATE_SUSPENDED` → `AssignProcessToJobObject` → `NtResumeProcess`) and POSIX process groups (`start_new_session` + `os.killpg`) terminate all child/grandchild processes before freeing a slot.
+- **RAM-adaptive ceiling**: Dynamically grants 2–4 concurrent slots from live available memory (`>= 8 GB → 4`, `6–8 GB → 3`, `< 6 GB → 2`), proven by 12-process contention and 6-process atomic event-append tests.
+
+### 3. `metrics/` — Multi-Agent Delivery & Gate-Precision Analyzer
+
+- Measures **Cycle Time**, **Rework Rounds**, **Human Interventions (lower bound)**, and **Gate True-Block vs False-Positive Precision**, plus daily `slot_queue` wait/recovery summaries.
+- Strict honesty invariant: never fabricates or extrapolates missing timestamps (explicitly reports `Pending` / `N/A`).
 
 ---
 
-## Quick Start (30 Seconds, Pure Python 3.10+)
+## 30-Second Quick Start
 
 ```bash
 git clone https://github.com/xiejunjie0717-coder/agent-harness-kit.git
 cd agent-harness-kit
 
-# 1. Run full verification (secret scan + RE2 checks + 386 guardrail tests + multiprocess slot tests + metrics tests)
+# 1. Full verification (secret scan + RE2 check + 386 guardrail tests + multiprocess slot tests + metrics)
 python scripts/verify.py
 
-# 2. Preview declarative guardrails & compute a cryptographic PlanSha256 (read-only)
+# 2. Preview declarative guardrails & compute PlanSha256 (read-only)
 python guardrails/sync_rules.py --what-if --vars-file guardrails/vars.example.json
 
-# 3. Generate a sample multi-agent delivery & gate-precision Markdown dashboard
+# 3. Generate a sample multi-agent delivery & gate-precision Markdown report
 python metrics/demo.py
 
-# 4. Run a command inside a memory-adaptive concurrency slot
+# 4. Run any heavy test command inside a RAM-adaptive concurrency slot
 python slot_queue/slot.py run --state-dir .tmp-slots -- python -c "print('inside guarded slot')"
 ```
 
 ---
 
-## Sample Output (What You Get Out of the Box)
+## Sample Output (No Clone Required)
 
-### 1. Full Verification (`python scripts/verify.py`)
+### Full Verification (`python scripts/verify.py`)
 
 ```text
 ==> 1/4 Open-source secret & hygiene scan
@@ -92,7 +117,7 @@ Ran 26 tests in 9.4s — OK (279/279 red-team denied, 107/107 safe workflows all
 ALL CHECKS PASSED.
 ```
 
-### 2. Multi-Agent Delivery & Gate-Precision Dashboard (`python metrics/demo.py`)
+### Delivery & Gate Signal-to-Noise Dashboard (`python metrics/demo.py`)
 
 | PR | Status | Cycle Time | Rework (Dispatches / Reviews) | Human Interventions | Gate Blocks (True / False-Positive) |
 |---|---|---|---|---|---|
@@ -110,19 +135,28 @@ ALL CHECKS PASSED.
 | `merge-check` | 4 | 2 | 66.7% |
 | `guardrails` | 1 | 2 | 33.3% |
 
-*(High false-positive gates immediately surface in the precision table, giving concrete evidence for rule pruning.)*
+*(Low-precision gates surface immediately, providing objective evidence for pruning noisy rules.)*
 
 ---
 
-## Design Philosophy
+## Frequently Asked Questions (FAQ)
 
-Read [docs/design-notes.md](./docs/design-notes.md) for the full write-up on:
-- **Guardrails ≠ Eval ≠ Observability** (separating deterministic red lines, model quality eval, and workflow metrics)
-- **Why we deleted 34.4% of our own harness** (audit logs + single-variable subtraction experiments)
-- **How 4 rounds of adversarial red-teaming hardened 23 short RE2 rules**
+### What is the difference between Guardrails, Eval, and Observability for AI Agents?
+- **Guardrails** enforce deterministic, zero-tolerance safety boundaries (e.g., blocking `git push --force`, live DB downgrades, or `.env` leaks) and are tested with adversarial deny/allow regression suites (`guardrails/`).
+- **Eval** measures probabilistic model output quality (e.g., RAG Recall@k, task completion accuracy, hallucination rate).
+- **Observability** tracks workflow economics (cycle time, rework, human interventions, and gate precision in `metrics/`) so teams prune scaffolding that costs more friction than it prevents.
+
+### How do I stop AI coding agents (Claude Code / Gemini CLI / Codex) from running destructive git or database commands without breaking normal workflows?
+Use short, single-responsibility **pure-RE2** deny rules paired with an anti-false-positive workflow test suite. For example, `CMD21` uses a pure-RE2 complement automaton to block live `alembic downgrade` while safely allowing offline `alembic downgrade ... --sql`—and blocking comment/quote smuggling like `alembic downgrade -1 --tag="foo --sql bar"`.
+
+### How do I prevent multiple parallel coding agents from crashing a workstation with OOM or leaked test servers?
+Wrap heavy test suites and local preview servers with `slot_queue/slot.py run`. It enforces a RAM-adaptive concurrency cap via OS kernel file locks (`msvcrt` / `fcntl.flock`) and wraps child processes in Windows Job Objects or POSIX process groups so crashed or timed-out agents never leak locks or orphan processes.
+
+### Why did you delete 34.4% of your own internal agent harness?
+Read the full engineering post-mortem in [docs/design-notes.md](./docs/design-notes.md): audit logs and a single-variable subtraction experiment (cutting startup context by 62% with zero error regression) proved that smaller deterministic primitives outperform sprawling prompt playbooks and monster regex compilers.
 
 ---
 
 ## License
 
-[MIT](./LICENSE) — created by [Junjie Xie](https://github.com/xiejunjie0717-coder).
+[MIT](./LICENSE) — designed & maintained by [Junjie Xie](https://github.com/xiejunjie0717-coder).
