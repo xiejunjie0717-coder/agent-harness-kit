@@ -13,11 +13,21 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B)](./LICENSE)
 
 <p>
-  <strong>Production-hardened safety guardrails, memory-adaptive OS concurrency control, and objective delivery metrics</strong><br />
-  built for parallel AI coding agent workflows — compatible with <strong>Claude Code</strong>, <strong>Gemini CLI (Antigravity)</strong>, <strong>OpenAI Codex</strong>, and custom agent orchestrators.
+  <strong>Run 3–5 AI coding agents in parallel without them nuking your repo, OOM-crashing your laptop, or drowning you in bloated agent scripts.</strong><br />
+  Drop-in, zero-dependency <strong>safety guardrails</strong>, <strong>OS-level concurrency locks</strong>, and <strong>delivery metrics</strong> for <strong>Claude Code</strong>, <strong>Gemini CLI (Antigravity)</strong>, and <strong>OpenAI Codex</strong>.
 </p>
 
 </div>
+
+---
+
+## What Does This Project Do? (In 10 Seconds)
+
+`agent-harness-kit` is **not** another heavy agent framework that forces you to rewrite your workflow. It is a **drop-in safety & governance layer** made of 3 independent Python standard-library tools you can adopt one by one:
+
+1. **Stop agents from breaking things (`guardrails/`)** — Blocks catastrophic commands (`git push --force`, live DB downgrades, `.env` leaks, unauthorized PR merges) using 23 short pure-RE2 rules, without breaking everyday developer commands.
+2. **Stop parallel agents from crashing your machine (`slot_queue/`)** — Automatically queues heavy local test suites & preview servers based on live free RAM using OS kernel file locks, cleaning up crashed or orphaned processes automatically.
+3. **Measure whether your agent setup actually saves time (`metrics/`)** — Tracks PR cycle time, rework rounds, human interventions, and gate false-positive rates so you can delete noisy rules instead of accumulating scaffolding bloat.
 
 ---
 

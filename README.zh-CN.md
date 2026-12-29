@@ -13,11 +13,21 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B)](./LICENSE)
 
 <p>
-  <strong>面向并行 AI 编码 Agent 的极简确定性安全护栏、内存自适应 OS 并发排队锁与交付效能度量引擎</strong><br />
-  兼容 <strong>Claude Code</strong>、<strong>Gemini CLI（Antigravity）</strong>、<strong>OpenAI Codex</strong> 及各类自研多 Agent 编排体系。
+  <strong>同时开 3–5 个 AI 写代码时，防止它们把仓库/数据库搞炸、把电脑内存跑崩，还能算清这套 AI 流程到底有没有提效。</strong><br />
+  开箱即用、零依赖的 <strong>安全护栏</strong>、<strong>本地并发排队锁</strong> 与 <strong>交付效能度量</strong> 组件包，适配 <strong>Claude Code</strong>、<strong>Gemini CLI（Antigravity）</strong>、<strong>OpenAI Codex</strong>。
 </p>
 
 </div>
+
+---
+
+## 一句话看懂：这个项目是干什么的？
+
+`agent-harness-kit` **不是**又一个把你绑死的庞大 Agent 框架，而是一套可以**按需单独拆用**的轻量治理底座，专门解决多 AI 并行研发中最现实的 3 件事：
+
+1. **防 AI 闯祸（`guardrails/`）**：用 23 条纯 RE2 短规则硬拦高危命令（强推 `main`、直播降级数据库、读 `.env` 密钥、擅自合并 PR），同时不误伤正常开发命令，改规则自带预览与一键回滚。
+2. **防本机跑崩（`slot_queue/`）**：多个 Agent 同时跑数据库测试或浏览器时，按实时剩余内存自动排队（操作系统级文件锁），进程崩溃或超时自动解锁并清理残留子进程。
+3. **算清投入产出比（`metrics/`）**：自动统计每张 PR 的交付耗时、返工次数、人工介入和每道关卡的误拦率，用真实数据砍掉没用的规则和脚本。
 
 ---
 
